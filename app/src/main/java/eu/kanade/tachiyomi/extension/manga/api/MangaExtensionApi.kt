@@ -10,6 +10,7 @@ import eu.kanade.tachiyomi.network.GET
 import eu.kanade.tachiyomi.network.NetworkHelper
 import eu.kanade.tachiyomi.network.awaitSuccess
 import eu.kanade.tachiyomi.network.parseAs
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.serialization.SerialName
@@ -61,8 +62,16 @@ internal class MangaExtensionApi {
     private suspend fun getExtensions(extRepo: ExtensionRepo): List<MangaExtension.Available> {
         val repoBaseUrl = extRepo.baseUrl
         return try {
+            val rootExtensions = tryGetExtensionsV2(repoBaseUrl, "$repoBaseUrl/index.pb")
+                ?: tryGetExtensionsV2(repoBaseUrl, "$repoBaseUrl/index.json")
+            if (rootExtensions != null) {
+                return rootExtensions
+            }
+
             val indexV2 = try {
                 getIndexV2(repoBaseUrl)
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 null
             }
@@ -75,6 +84,19 @@ internal class MangaExtensionApi {
         } catch (e: Throwable) {
             logcat(LogPriority.ERROR, e) { "Failed to get extensions from $repoBaseUrl" }
             emptyList()
+        }
+    }
+
+    private suspend fun tryGetExtensionsV2(
+        repoBaseUrl: String,
+        indexUrl: String,
+    ): List<MangaExtension.Available>? {
+        return try {
+            getExtensionsV2(repoBaseUrl, indexUrl)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            null
         }
     }
 

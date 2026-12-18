@@ -12,16 +12,20 @@ class CreateMangaExtensionRepo(
     private val repository: MangaExtensionRepoRepository,
     private val service: ExtensionRepoService,
 ) {
-    private val repoRegex = """^https://.*/index\.min\.json$""".toRegex()
+    private val indexSuffixes = listOf("/index.min.json", "/index.json", "/index.pb", "/repo.json")
 
     suspend fun await(indexUrl: String): Result {
-        val formattedIndexUrl = indexUrl.toHttpUrlOrNull()
-            ?.toString()
-            ?.takeIf { it.matches(repoRegex) }
-            ?: return Result.InvalidUrl
-
-        val baseUrl = formattedIndexUrl.removeSuffix("/index.min.json")
+        val baseUrl = normalizeBaseUrl(indexUrl) ?: return Result.InvalidUrl
         return service.fetchRepoDetails(baseUrl)?.let { insert(it) } ?: Result.InvalidUrl
+    }
+
+    private fun normalizeBaseUrl(indexUrl: String): String? {
+        val formattedIndexUrl = indexUrl.trim().toHttpUrlOrNull()?.toString() ?: return null
+        if (!formattedIndexUrl.startsWith("https://")) return null
+        val baseUrl = indexSuffixes.firstOrNull { formattedIndexUrl.endsWith(it) }
+            ?.let { formattedIndexUrl.removeSuffix(it) }
+            ?: formattedIndexUrl
+        return baseUrl.trimEnd('/')
     }
 
     private suspend fun insert(repo: ExtensionRepo): Result {
