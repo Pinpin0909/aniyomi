@@ -22,6 +22,9 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v4
 
+      - name: Remplacer FlexibleAdapter
+        run: sed -i 's|com.github.arkon.FlexibleAdapter:flexible-adapter:c8013533|eu.davidea:flexible-adapter:5.1.0|' gradle/libs.versions.toml
+
       - run: ./gradlew assembleDebug
 
       - uses: actions/upload-artifact@v4
